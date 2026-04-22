@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retail CCTV Analytics</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Connecting Banner -->
+<div class="connecting-banner" id="connectingBanner">
+  <i class="fa-solid fa-circle-notch"></i>
+  <span>Connecting to API server...</span>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-content">
+    <div class="header-left">
+      <div class="header-title">
+        <i class="fa-solid fa-video"></i>
+        Retail CCTV Analytics
+      </div>
+      <div class="header-subtitle">AI-Powered Customer Behavior Insights</div>
+    </div>
+    <div class="header-right">
+      <div class="health-badge">
+        <span class="health-dot connecting" id="healthDot"></span>
+        <span id="healthText">Connecting...</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Navigation Tabs -->
+<nav class="nav-tabs">
+  <div class="nav-tabs-inner">
+    <button class="nav-tab active" data-tab="tab-upload">
+      <i class="fa-solid fa-cloud-arrow-up"></i>
+      Upload CCTV
+    </button>
+    <button class="nav-tab" data-tab="tab-dashboard">
+      <i class="fa-solid fa-chart-line"></i>
+      Live Dashboard
+    </button>
+    <button class="nav-tab" data-tab="tab-analytics">
+      <i class="fa-solid fa-store"></i>
+      Store Analytics
+    </button>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main-content">
+
+  <!-- ============================================================ -->
+  <!-- TAB 1: Upload CCTV                                           -->
+  <!-- ============================================================ -->
+  <div class="tab-panel active" id="tab-upload">
+    <div class="upload-section">
+
+      <!-- Dropzone -->
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".mp4,.avi,.mov,.mkv,video/*" multiple>
+        <div class="dropzone-icon">
+          <i class="fa-solid fa-film"></i>
+        </div>
+        <h3>Upload CCTV Videos</h3>
+        <p>Drag &amp; drop one or more surveillance clips here, or click to browse</p>
+        <span class="file-types">.MP4 &nbsp; .AVI &nbsp; .MOV &nbsp; .MKV</span>
+        <p style="margin-top:0.75rem;font-size:0.78rem;color:var(--text-secondary);">
+          Auto-start enabled: analysis begins immediately after file selection.
+        </p>
+      </div>
+
+      <!-- File Selected (hidden by default) -->
+      <div class="file-selected" id="fileSelected">
+        <i class="fa-solid fa-file-video"></i>
+        <div class="file-info">
+          <div class="file-name" id="fileName">CAM_1.mp4</div>
+          <div class="file-size" id="fileSize">12.4 MB</div>
+        </div>
+        <button class="file-remove" id="fileRemove" title="Remove file">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Progress Bar (hidden by default) -->
+      <div class="progress-container" id="progressContainer">
+        <div class="progress-header">
+          <span>Uploading video...</span>
+          <span id="progressText">0%</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progressBar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Processing Status (hidden by default) -->
+      <div class="processing-status" id="processingStatus">
+        <div class="processing-spinner"></div>
+        <h4>Analyzing Video</h4>
+        <p>AI is processing your CCTV footage for customer behavior insights</p>
+        <div class="processing-steps">
+          <div class="processing-step pending" id="step-extract">
+            <i class="fa-solid fa-circle"></i>
+            <span>Extracting frames from video...</span>
+          </div>
+          <div class="processing-step pending" id="step-detect">
+            <i class="fa-solid fa-circle"></i>
+            <span>Running object detection...</span>
+          </div>
+          <div class="processing-step pending" id="step-track">
+            <i class="fa-solid fa-circle"></i>
+            <span>Tracking customer movements...</span>
+          </div>
+          <div class="processing-step pending" id="step-analyze">
+            <i class="fa-solid fa-circle"></i>
+            <span>Analyzing behavior patterns...</span>
+          </div>
+          <div class="processing-step pending" id="step-complete">
+            <i class="fa-solid fa-circle"></i>
+            <span>Analysis complete!</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload Options -->
+      <div class="upload-options-row">
+        <div class="upload-card">
+          <div class="form-group">
+            <label for="uploadStoreSelect">
+              <i class="fa-solid fa-location-dot"></i> Store Location
+            </label>
+            <select class="form-select store-selector" id="uploadStoreSelect">
+              <option value="">Loading stores...</option>
+            </select>
+          </div>
+        </div>
+        <div class="upload-card">
+          <div class="form-group">
+            <label for="cameraAngle">
+              <i class="fa-solid fa-camera"></i> Camera Angle
+            </label>
+            <select class="form-select" id="cameraAngle">
+              <option value="entry">Entry / Exit</option>
+              <option value="floor">Floor Overview</option>
+              <option value="billing">Billing Counter</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Analysis Button -->
+      <div class="upload-actions">
+        <button class="btn-primary" id="startAnalysisBtn" disabled>
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          Start Analysis
+        </button>
+        <button class="btn-secondary" id="downloadReportBtn" disabled>
+          <i class="fa-solid fa-file-arrow-down"></i>
+          Download Report
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- TAB 2: Live Dashboard                                        -->
+  <!-- ============================================================ -->
+  <div class="tab-panel" id="tab-dashboard">
+
+    <!-- Dashboard Controls -->
+    <div class="dashboard-controls">
+      <div class="dashboard-controls-left">
+        <div class="store-select-wrap" style="position:relative;">
+          <select class="form-select store-selector" id="dashboardStoreSelect" style="min-width:200px;">
+            <option value="">Loading stores...</option>
+          </select>
+        </div>
+        <div class="refresh-indicator">
+          <span class="live-dot" id="liveDot"></span>
+          Auto-refreshing every 2s
+        </div>
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-muted);">
+        Last updated: <strong id="lastUpdated">--</strong>
+      </div>
+    </div>
+
+    <!-- Key Metrics Row -->
+    <div class="metrics-grid">
+      <div class="metric-card accent" id="mc-visitors">
+        <div class="metric-label"><i class="fa-solid fa-users"></i> Unique Visitors</div>
+        <div class="metric-value skeleton skeleton-value" id="mv-visitors">&nbsp;</div>
+        <div class="metric-sub" id="ms-visitors">&nbsp;</div>
+      </div>
+      <div class="metric-card" id="mc-conversion">
+        <div class="metric-label"><i class="fa-solid fa-chart-line"></i> Conversion Rate</div>
+        <div class="metric-value skeleton skeleton-value" id="mv-conversion">&nbsp;</div>
+        <div class="metric-sub" id="ms-conversion">&nbsp;</div>
+      </div>
+      <div class="metric-card" id="mc-queue">
+        <div class="metric-label"><i class="fa-solid fa-people-line"></i> Queue Depth</div>
+        <div class="metric-value skeleton skeleton-value" id="mv-queue">&nbsp;</div>
+        <div class="metric-sub" id="ms-queue">&nbsp;</div>
+      </div>
+      <div class="metric-card success" id="mc-revenue">
+        <div class="metric-label"><i class="fa-solid fa-indian-rupee-sign"></i> Revenue</div>
+        <div class="metric-value skeleton skeleton-value" id="mv-revenue">&nbsp;</div>
+        <div class="metric-sub" id="ms-revenue">&nbsp;</div>
+      </div>
+      <div class="metric-card" id="mc-abandon">
+        <div class="metric-label"><i class="fa-solid fa-person-walking-arrow-right"></i> Abandonment Rate</div>
+        <div class="metric-value skeleton skeleton-value" id="mv-abandon">&nbsp;</div>
+        <div class="metric-sub" id="ms-abandon">&nbsp;</div>
+      </div>
+    </div>
+
+    <!-- Mid Row: Funnel + Heatmap -->
+    <div class="dashboard-grid-mid">
+      <div class="panel">
+        <div class="panel-title"><i class="fa-solid fa-filter"></i> Conversion Funnel</div>
+        <div class="funnel-container" id="funnelContainer">
+          <div class="skeleton skeleton-bar"></div>
+          <div class="skeleton skeleton-bar" style="width:80%; margin-top:0.5rem;"></div>
+          <div class="skeleton skeleton-bar" style="width:60%; margin-top:0.5rem;"></div>
+          <div class="skeleton skeleton-bar" style="width:40%; margin-top:0.5rem;"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><i class="fa-solid fa-fire"></i> Zone Heatmap</div>
+        <div class="heatmap-grid" id="heatmapGrid">
+          <div class="skeleton skeleton-bar"></div>
+          <div class="skeleton skeleton-bar"></div>
+          <div class="skeleton skeleton-bar"></div>
+          <div class="skeleton skeleton-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Anomalies + Activity Feed -->
+    <div class="dashboard-grid-bot">
+      <div class="panel">
+        <div class="panel-title"><i class="fa-solid fa-triangle-exclamation"></i> Anomalies</div>
+        <div class="anomaly-list" id="anomalyList">
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line" style="width:70%;"></div>
+          <div class="skeleton skeleton-line" style="width:90%;"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><i class="fa-solid fa-timeline"></i> Live Activity Feed</div>
+        <div class="feed-list" id="feedList">
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line" style="width:75%;"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- TAB 3: Store Analytics                                       -->
+  <!-- ============================================================ -->
+  <div class="tab-panel" id="tab-analytics">
+
+    <!-- Analytics Header -->
+    <div class="analytics-header">
+      <h2 style="font-size:1.25rem;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:0.5rem;">
+        <i class="fa-solid fa-chart-bar" style="color:var(--primary);"></i>
+        Store Performance Overview
+      </h2>
+      <div style="display:flex;align-items:center;gap:1rem;">
+        <div class="date-range-row">
+          <input type="date" class="date-input" id="dateFrom">
+          <span style="color:var(--text-muted);font-size:0.85rem;">to</span>
+          <input type="date" class="date-input" id="dateTo">
+        </div>
+        <button class="btn-secondary" id="exportBtn">
+          <i class="fa-solid fa-download"></i>
+          Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Analytics Table -->
+    <div class="analytics-table-wrap">
+      <table class="analytics-table" id="analyticsTable">
+        <thead>
+          <tr>
+            <th>Store ID</th>
+            <th>Status</th>
+            <th>Visitors</th>
+            <th>Conversion</th>
+            <th>Queue</th>
+            <th>Revenue</th>
+            <th>Abandonment</th>
+          </tr>
+        </thead>
+        <tbody id="analyticsTableBody">
+          <tr>
+            <td colspan="7" style="text-align:center;color:var(--text-muted);padding:2rem;">
+              <i class="fa-solid fa-spinner fa-spin"></i> Loading store data...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Activity Feed for Analytics Tab -->
+    <div class="panel" style="margin-top:1.5rem;">
+      <div class="panel-title"><i class="fa-solid fa-timeline"></i> Activity Log</div>
+      <div class="feed-list" id="analyticsFeedList">
+        <div class="feed-empty"><i class="fa-solid fa-satellite-dish"></i> Waiting for events...</div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span class="pulse-dot" id="footerDot"></span>
+  <span>Powered by Store Intelligence API v1.0.0</span>
+  <span class="footer-divider">|</span>
+  <a href="/docs" target="_blank">
+    <i class="fa-solid fa-book"></i> API Docs
+  </a>
+  <span class="footer-divider">|</span>
+  <a href="/redoc" target="_blank">
+    <i class="fa-solid fa-file-lines"></i> ReDoc
+  </a>
+</div>
+
+<!-- JavaScript -->
+<script src="app.js"></script>
+
+</body>
+</html>

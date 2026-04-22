@@ -1,0 +1,48 @@
+services:
+  # ----------------------------------------------------------
+  # API Service - FastAPI application with detection pipeline
+  # ----------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: host
+    container_name: store-intelligence-api
+    ports:
+      - "8000:8000"
+    environment:
+      - STORE_INTELLIGENCE_DB=/app/data/store_intelligence.db
+      - STORE_INTELLIGENCE_LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - .:/app  # Bind mount source code so you don't have to rebuild
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Dashboard Service - Static web dashboard via nginx
+  # (Optional - uncomment and populate dashboard/ to enable)
+  # ----------------------------------------------------------
+  dashboard:
+    image: nginx:alpine
+    container_name: store-intelligence-dashboard
+    ports:
+      - "3000:80"
+    volumes:
+      - ./webapp:/usr/share/nginx/html:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  default:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: 1400

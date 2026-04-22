@@ -1,0 +1,12 @@
+{
+  "store_id": "STORE_BLR_002",
+  "fps": 15,
+  "resolution": [1920, 1080],
+  "cameras": {
+    "CAM_1": [],
+    "CAM_2": [],
+    "CAM_3": [],
+    "CAM_4": [],
+    "CAM_5": []
+  }
+}

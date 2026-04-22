@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+.env
+.git
+data/*.db
+*.mp4
+*.avi
+logs/
+.pytest_cache/
+htmlcov/
+.coverage

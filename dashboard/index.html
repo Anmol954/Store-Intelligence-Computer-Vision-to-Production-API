@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Store Intelligence Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  /* ===== CSS RESET & VARIABLES ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary:    #111827;
+    --bg-secondary:  #1F2937;
+    --bg-card:       #1E293B;
+    --bg-card-hover: #263244;
+    --bg-input:      #0F172A;
+    --border:        #374151;
+    --border-light:  #4B5563;
+    --text-primary:  #F9FAFB;
+    --text-secondary:#9CA3AF;
+    --text-muted:    #6B7280;
+    --accent:        #F59E0B;
+    --accent-dim:    #B45309;
+    --accent-glow:   rgba(245, 158, 11, 0.15);
+    --accent-glow-strong: rgba(245, 158, 11, 0.3);
+    --success:       #10B981;
+    --success-dim:   #065F46;
+    --warn:          #F59E0B;
+    --danger:        #EF4444;
+    --danger-dim:    #991B1B;
+    --info:          #3B82F6;
+    --info-dim:      #1E3A5F;
+    --radius-sm:     6px;
+    --radius-md:     10px;
+    --radius-lg:     14px;
+    --shadow:        0 4px 24px rgba(0,0,0,0.35);
+    --shadow-sm:     0 2px 8px rgba(0,0,0,0.25);
+    --transition:    0.25s cubic-bezier(0.4,0,0.2,1);
+    --font:          'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono:     'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  }
+
+  html { font-size: 15px; scroll-behavior: smooth; }
+  body {
+    font-family: var(--font);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+  ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* ===== AMBIENT BACKGROUND ===== */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: -1;
+    background:
+      radial-gradient(ellipse 60% 50% at 10% 20%, rgba(245,158,11,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 60% at 90% 80%, rgba(245,158,11,0.03) 0%, transparent 60%),
+      linear-gradient(175deg, #111827 0%, #0D1321 50%, #111827 100%);
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    background: linear-gradient(180deg, rgba(31,41,55,0.95) 0%, rgba(17,24,39,0.9) 100%);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 1.75rem;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 1rem; }
+  .header-logo {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; color: #111; font-weight: 800;
+    box-shadow: 0 0 16px var(--accent-glow-strong);
+  }
+  .header-title {
+    font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--text-primary) 40%, var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-right { display: flex; align-items: center; gap: 1.25rem; }
+
+  /* Health Indicator */
+  .health-badge {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.35rem 0.85rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.78rem; font-weight: 500; color: var(--text-secondary);
+  }
+  .health-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-muted);
+    transition: var(--transition);
+  }
+  .health-dot.online  { background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+  .health-dot.offline { background: var(--danger);  box-shadow: 0 0 8px rgba(239,68,68,0.5); }
+  .health-dot.connecting {
+    background: var(--warn);
+    animation: pulse-dot 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.75); }
+  }
+
+  /* Store Selector */
+  .store-select-wrap { position: relative; }
+  .store-select-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--accent); font-size: 0.8rem; pointer-events: none; }
+  .store-select {
+    appearance: none; -webkit-appearance: none;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 0.45rem 2.25rem 0.45rem 2rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem; font-family: var(--font);
+    cursor: pointer;
+    transition: var(--transition);
+    min-width: 180px;
+  }
+  .store-select:hover { border-color: var(--accent); }
+  .store-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .store-select-arrow {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); font-size: 0.7rem; pointer-events: none;
+  }
+
+  /* ===== MAIN LAYOUT ===== */
+  .main { padding: 1.25rem 1.75rem 2rem; max-width: 1440px; margin: 0 auto; }
+
+  .grid-top {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .grid-mid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .grid-bot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 960px) {
+    .grid-mid, .grid-bot { grid-template-columns: 1fr; }
+    .main { padding: 1rem; }
+    .header { padding: 0.75rem 1rem; }
+  }
+  @media (max-width: 600px) {
+    .grid-top { grid-template-columns: 1fr 1fr; }
+    .header-left .header-title { font-size: 1rem; }
+    .store-select { min-width: 140px; font-size: 0.78rem; }
+  }
+
+  /* ===== PANEL / CARD ===== */
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-glow-strong), transparent);
+  }
+  .panel:hover { border-color: var(--border-light); }
+  .panel-title {
+    font-size: 0.75rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-muted); margin-bottom: 0.85rem;
+    display: flex; align-items: center; gap: 0.45rem;
+  }
+  .panel-title i { color: var(--accent); font-size: 0.8rem; }
+
+  /* ===== METRIC CARDS ===== */
+  .metric-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.25rem;
+    position: relative; overflow: hidden;
+    transition: var(--transition);
+    cursor: default;
+  }
+  .metric-card:hover {
+    border-color: var(--border-light);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  .metric-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0; transition: var(--transition);
+  }
+  .metric-card:hover::after { opacity: 1; }
+  .metric-label {
+    font-size: 0.72rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--text-muted); margin-bottom: 0.4rem;
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .metric-label i { font-size: 0.78rem; color: var(--accent); }
+  .metric-value {
+    font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em;
+    line-height: 1.15;
+    transition: var(--transition);
+  }
+  .metric-sub {
+    font-size: 0.75rem; color: var(--text-muted); margin-top: 0.3rem;
+  }
+
+  /* Metric value colors */
+  .metric-card.accent .metric-value { color: var(--accent); }
+  .metric-card.success .metric-value { color: var(--success); }
+  .metric-card.danger .metric-value { color: var(--danger); }
+  .metric-card.warn .metric-value { color: var(--warn); }
+
+  /* Warning badge */
+  .warn-badge {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    background: rgba(245,158,11,0.12); color: var(--warn);
+    padding: 0.15rem 0.5rem; border-radius: 999px;
+    font-size: 0.68rem; font-weight: 600;
+    margin-top: 0.35rem;
+  }
+
+  /* ===== FUNNEL ===== */
+  .funnel-container { display: flex; flex-direction: column; gap: 0.6rem; }
+  .funnel-stage {
+    display: flex; align-items: center; gap: 1rem;
+    transition: var(--transition);
+  }
+  .funnel-bar-wrap { flex: 1; position: relative; height: 42px; }
+  .funnel-bar {
+    height: 100%; border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 1rem;
+    transition: width 0.6s cubic-bezier(0.25,1,0.5,1);
+    min-width: 60px;
+    position: relative;
+    overflow: hidden;
+  }
+  .funnel-bar::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0.05), transparent);
+    pointer-events: none;
+  }
+  .funnel-bar-label {
+    font-size: 0.82rem; font-weight: 600; color: #111;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .funnel-bar-count {
+    font-size: 0.78rem; font-weight: 700; color: rgba(0,0,0,0.6);
+    flex-shrink: 0;
+  }
+  .funnel-dropoff {
+    font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;
+    min-width: 50px; text-align: right;
+  }
+  .funnel-dropoff .drop-val { color: var(--danger); font-weight: 600; }
+  .funnel-dropoff .drop-arrow { margin-right: 0.2rem; }
+
+  .funnel-stage:nth-child(1) .funnel-bar { background: linear-gradient(135deg, #F59E0B, #D97706); }
+  .funnel-stage:nth-child(2) .funnel-bar { background: linear-gradient(135deg, #F97316, #EA580C); }
+  .funnel-stage:nth-child(3) .funnel-bar { background: linear-gradient(135deg, #EF4444, #DC2626); }
+  .funnel-stage:nth-child(4) .funnel-bar { background: linear-gradient(135deg, #E11D48, #BE123C); }
+
+  .funnel-empty {
+    color: var(--text-muted); font-size: 0.85rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 2rem 0; justify-content: center;
+  }
+
+  /* ===== HEATMAP ===== */
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 0.7rem;
+  }
+  .zone-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.85rem;
+    position: relative; overflow: hidden;
+    transition: var(--transition);
+    cursor: default;
+  }
+  .zone-card:hover { border-color: var(--border-light); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .zone-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; width: 3px; height: 100%;
+    border-radius: 2px 0 0 2px;
+    transition: var(--transition);
+  }
+  .zone-card .zone-name {
+    font-size: 0.8rem; font-weight: 700; margin-bottom: 0.5rem;
+    color: var(--text-primary);
+    display: flex; align-items: center; gap: 0.35rem;
+  }
+  .zone-card .zone-name .zone-id { color: var(--text-muted); font-weight: 500; font-size: 0.72rem; }
+  .zone-stat {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.72rem; color: var(--text-secondary);
+    padding: 0.15rem 0;
+  }
+  .zone-stat .zone-stat-val { font-weight: 600; color: var(--text-primary); }
+  .zone-confidence {
+    position: absolute; top: 0.5rem; right: 0.5rem;
+    font-size: 0.6rem; font-weight: 700;
+    padding: 0.1rem 0.4rem; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .zone-confidence.high   { background: rgba(16,185,129,0.15); color: var(--success); }
+  .zone-confidence.medium { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .zone-confidence.low    { background: rgba(239,68,68,0.15);  color: var(--danger); }
+
+  /* Zone intensity colors */
+  .zone-card.intensity-0::before { background: var(--success); }
+  .zone-card.intensity-1::before { background: #34D399; }
+  .zone-card.intensity-2::before { background: #FBBF24; }
+  .zone-card.intensity-3::before { background: #F97316; }
+  .zone-card.intensity-4::before { background: var(--danger); }
+
+  .heatmap-empty {
+    color: var(--text-muted); font-size: 0.85rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 2rem 0; justify-content: center;
+  }
+
+  /* ===== ANOMALIES ===== */
+  .anomaly-list { display: flex; flex-direction: column; gap: 0.6rem; max-height: 340px; overflow-y: auto; padding-right: 0.25rem; }
+  .anomaly-item {
+    display: flex; gap: 0.75rem;
+    padding: 0.75rem 0.85rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--text-muted);
+    transition: var(--transition);
+    animation: slideIn 0.3s ease-out;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .anomaly-item:hover { border-color: var(--border-light); }
+  .anomaly-item.sev-info    { border-left-color: var(--info); }
+  .anomaly-item.sev-warn    { border-left-color: var(--warn); }
+  .anomaly-item.sev-critical{ border-left-color: var(--danger); }
+  .anomaly-sev-icon {
+    width: 30px; height: 30px; border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; flex-shrink: 0; margin-top: 0.1rem;
+  }
+  .sev-info    .anomaly-sev-icon { background: var(--info-dim);  color: var(--info); }
+  .sev-warn    .anomaly-sev-icon { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .sev-critical .anomaly-sev-icon { background: var(--danger-dim); color: var(--danger); }
+  .anomaly-body { flex: 1; min-width: 0; }
+  .anomaly-type {
+    font-size: 0.75rem; font-weight: 700; color: var(--text-primary);
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .anomaly-type .sev-tag {
+    font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 0.08rem 0.35rem; border-radius: 999px;
+  }
+  .sev-info .sev-tag    { background: var(--info-dim);  color: var(--info); }
+  .sev-warn .sev-tag    { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .sev-critical .sev-tag { background: var(--danger-dim); color: var(--danger); }
+  .anomaly-desc { font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.2rem; line-height: 1.4; }
+  .anomaly-action {
+    font-size: 0.72rem; color: var(--accent); margin-top: 0.3rem;
+    display: flex; align-items: flex-start; gap: 0.3rem;
+  }
+  .anomaly-action i { margin-top: 0.12rem; font-size: 0.68rem; }
+  .anomaly-time { font-size: 0.65rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+  .anomalies-empty {
+    color: var(--text-muted); font-size: 0.85rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 2rem 0; justify-content: center;
+  }
+
+  /* ===== ACTIVITY FEED ===== */
+  .feed-list {
+    display: flex; flex-direction: column; gap: 0.15rem;
+    max-height: 340px; overflow-y: auto; padding-right: 0.25rem;
+    font-family: var(--font-mono); font-size: 0.73rem;
+  }
+  .feed-entry {
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+    display: flex; gap: 0.65rem;
+    align-items: flex-start;
+    animation: fadeFeed 0.3s ease-out;
+    border-left: 2px solid transparent;
+  }
+  @keyframes fadeFeed {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .feed-entry:hover { background: rgba(255,255,255,0.02); }
+  .feed-entry.feed-info    { border-left-color: var(--info); }
+  .feed-entry.feed-success { border-left-color: var(--success); }
+  .feed-entry.feed-warn    { border-left-color: var(--warn); }
+  .feed-entry.feed-error   { border-left-color: var(--danger); }
+  .feed-ts { color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+  .feed-msg { color: var(--text-secondary); word-break: break-word; }
+  .feed-msg strong { color: var(--text-primary); font-weight: 600; }
+
+  .feed-empty {
+    color: var(--text-muted); font-size: 0.85rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 2rem 0; justify-content: center;
+    font-family: var(--font);
+  }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    text-align: center; padding: 1rem 1.75rem 1.5rem;
+    font-size: 0.72rem; color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+  .footer .pulse-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--success); margin-right: 0.25rem;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  /* ===== LOADING / EMPTY STATES ===== */
+  .skeleton {
+    background: linear-gradient(90deg, var(--bg-secondary) 25%, var(--bg-card-hover) 50%, var(--bg-secondary) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: var(--radius-sm);
+  }
+  @keyframes shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  .skeleton-value { height: 28px; width: 80px; margin-bottom: 0.3rem; }
+  .skeleton-label { height: 12px; width: 100px; }
+  .skeleton-bar   { height: 42px; width: 100%; }
+  .skeleton-line  { height: 14px; width: 85%; margin: 0.4rem 0; }
+
+  /* Connecting overlay */
+  .connecting-banner {
+    display: none;
+    align-items: center; justify-content: center; gap: 0.6rem;
+    padding: 0.65rem 1.25rem;
+    background: rgba(245,158,11,0.08);
+    border-bottom: 1px solid rgba(245,158,11,0.2);
+    font-size: 0.82rem; color: var(--warn); font-weight: 500;
+  }
+  .connecting-banner.visible { display: flex; }
+  .connecting-banner i { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== UTILITIES ===== */
+  .hidden { display: none !important; }
+  .text-accent { color: var(--accent); }
+  .text-muted  { color: var(--text-muted); }
+  .text-success{ color: var(--success); }
+  .text-danger { color: var(--danger); }
+  .text-warn   { color: var(--warn); }
+
+  /* Sparkline area inside metric card */
+  .metric-sparkline {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 40px;
+    opacity: 0.15; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- Connecting Banner -->
+<div class="connecting-banner" id="connectingBanner">
+  <i class="fa-solid fa-circle-notch"></i>
+  <span>Connecting to API server...</span>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-left">
+    <div class="header-logo"><i class="fa-solid fa-store"></i></div>
+    <span class="header-title">Store Intelligence Dashboard</span>
+  </div>
+  <div class="header-right">
+    <div class="health-badge" id="healthBadge">
+      <span class="health-dot connecting" id="healthDot"></span>
+      <span id="healthText">Connecting...</span>
+    </div>
+    <div class="store-select-wrap">
+      <i class="fa-solid fa-location-dot"></i>
+      <select class="store-select" id="storeSelect">
+        <option value="">Loading stores...</option>
+      </select>
+      <i class="fa-solid fa-chevron-down store-select-arrow"></i>
+    </div>
+  </div>
+</header>
+
+<!-- Main -->
+<main class="main">
+
+  <!-- Key Metrics Row -->
+  <div class="grid-top" id="metricsGrid">
+    <!-- Unique Visitors -->
+    <div class="metric-card accent" id="mc-visitors">
+      <div class="metric-label"><i class="fa-solid fa-users"></i> Unique Visitors</div>
+      <div class="metric-value skeleton skeleton-value" id="mv-visitors">&nbsp;</div>
+      <div class="metric-sub" id="ms-visitors">&nbsp;</div>
+    </div>
+    <!-- Conversion Rate -->
+    <div class="metric-card" id="mc-conversion">
+      <div class="metric-label"><i class="fa-solid fa-chart-line"></i> Conversion Rate</div>
+      <div class="metric-value skeleton skeleton-value" id="mv-conversion">&nbsp;</div>
+      <div class="metric-sub" id="ms-conversion">&nbsp;</div>
+    </div>
+    <!-- Queue Depth -->
+    <div class="metric-card" id="mc-queue">
+      <div class="metric-label"><i class="fa-solid fa-people-line"></i> Queue Depth</div>
+      <div class="metric-value skeleton skeleton-value" id="mv-queue">&nbsp;</div>
+      <div class="metric-sub" id="ms-queue">&nbsp;</div>
+    </div>
+    <!-- Total Revenue -->
+    <div class="metric-card success" id="mc-revenue">
+      <div class="metric-label"><i class="fa-solid fa-indian-rupee-sign"></i> Total Revenue</div>
+      <div class="metric-value skeleton skeleton-value" id="mv-revenue">&nbsp;</div>
+      <div class="metric-sub" id="ms-revenue">&nbsp;</div>
+    </div>
+    <!-- Abandonment Rate -->
+    <div class="metric-card" id="mc-abandon">
+      <div class="metric-label"><i class="fa-solid fa-person-walking-arrow-right"></i> Abandonment Rate</div>
+      <div class="metric-value skeleton skeleton-value" id="mv-abandon">&nbsp;</div>
+      <div class="metric-sub" id="ms-abandon">&nbsp;</div>
+    </div>
+  </div>
+
+  <!-- Mid Row: Funnel + Heatmap -->
+  <div class="grid-mid">
+    <!-- Funnel -->
+    <div class="panel">
+      <div class="panel-title"><i class="fa-solid fa-filter"></i> Conversion Funnel</div>
+      <div class="funnel-container" id="funnelContainer">
+        <div class="skeleton skeleton-bar"></div>
+        <div class="skeleton skeleton-bar" style="width:80%; margin-top:0.5rem;"></div>
+        <div class="skeleton skeleton-bar" style="width:60%; margin-top:0.5rem;"></div>
+        <div class="skeleton skeleton-bar" style="width:40%; margin-top:0.5rem;"></div>
+      </div>
+    </div>
+    <!-- Heatmap -->
+    <div class="panel">
+      <div class="panel-title"><i class="fa-solid fa-fire"></i> Zone Heatmap</div>
+      <div class="heatmap-grid" id="heatmapGrid">
+        <div class="skeleton skeleton-bar"></div>
+        <div class="skeleton skeleton-bar"></div>
+        <div class="skeleton skeleton-bar"></div>
+        <div class="skeleton skeleton-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Row: Anomalies + Activity Feed -->
+  <div class="grid-bot">
+    <!-- Anomalies -->
+    <div class="panel">
+      <div class="panel-title"><i class="fa-solid fa-triangle-exclamation"></i> Anomalies</div>
+      <div class="anomaly-list" id="anomalyList">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line" style="width:70%;"></div>
+        <div class="skeleton skeleton-line" style="width:90%;"></div>
+      </div>
+    </div>
+    <!-- Activity Feed -->
+    <div class="panel">
+      <div class="panel-title"><i class="fa-solid fa-timeline"></i> Live Activity Feed</div>
+      <div class="feed-list" id="feedList">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line" style="width:75%;"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Footer -->
+<div class="footer">
+  <span class="pulse-dot" id="liveDot"></span>
+  <span>Auto-refreshing every 5s &middot; Last updated: <strong id="lastUpdated">--</strong></span>
+</div>
+
+<!-- ===== JAVASCRIPT ===== -->
+<script>
+(function() {
+  'use strict';
+
+  const API_BASE = 'http://localhost:8000';
+  const POLL_INTERVAL = 5000;
+  let currentStoreId = null;
+  let pollTimer = null;
+  let prevMetrics = null;
+  const feedEntries = [];
+  const MAX_FEED = 80;
+
+  // DOM refs
+  const $ = (sel) => document.querySelector(sel);
+  const storeSelect    = $('#storeSelect');
+  const healthDot      = $('#healthDot');
+  const healthText     = $('#healthText');
+  const connectingBanner = $('#connectingBanner');
+  const lastUpdated    = $('#lastUpdated');
+  const liveDot        = $('#liveDot');
+
+  // Metric refs
+  const mv = {
+    visitors:   $('#mv-visitors'),
+    conversion: $('#mv-conversion'),
+    queue:      $('#mv-queue'),
+    revenue:    $('#mv-revenue'),
+    abandon:    $('#mv-abandon'),
+  };
+  const ms = {
+    visitors:   $('#ms-visitors'),
+    conversion: $('#ms-conversion'),
+    queue:      $('#ms-queue'),
+    revenue:    $('#ms-revenue'),
+    abandon:    $('#ms-abandon'),
+  };
+  const mc = {
+    visitors:   $('#mc-visitors'),
+    conversion: $('#mc-conversion'),
+    queue:      $('#mc-queue'),
+    revenue:    $('#mc-revenue'),
+    abandon:    $('#mc-abandon'),
+  };
+
+  // ===== API HELPER =====
+  async function apiFetch(path) {
+    try {
+      const res = await fetch(`${API_BASE}${path}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      throw e;
+    }
+  }
+
+  // ===== HEALTH =====
+  async function checkHealth() {
+    try {
+      const data = await apiFetch('/health');
+      setConnected(true);
+      populateStores(data.stores || []);
+      return data;
+    } catch (e) {
+      setConnected(false);
+      return null;
+    }
+  }
+
+  function setConnected(online) {
+    healthDot.className = 'health-dot ' + (online ? 'online' : 'connecting');
+    healthText.textContent = online ? 'Online' : 'Reconnecting...';
+    connectingBanner.classList.toggle('visible', !online);
+    liveDot.style.background = online ? 'var(--success)' : 'var(--warn)';
+  }
+
+  // ===== STORE SELECTOR =====
+  function populateStores(stores) {
+    const prev = storeSelect.value;
+    storeSelect.innerHTML = '';
+    if (stores.length === 0) {
+      storeSelect.innerHTML = '<option value="">No stores found</option>';
+      return;
+    }
+    stores.sort((a, b) => a.store_id.localeCompare(b.store_id));
+    stores.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.store_id;
+      const statusIcon = s.status === 'active' ? '\u2705' : '\u23F8\uFE0F';
+      opt.textContent = `${s.store_id} ${statusIcon}`;
+      storeSelect.appendChild(opt);
+    });
+    if (prev && stores.find(s => s.store_id === prev)) {
+      storeSelect.value = prev;
+    } else {
+      storeSelect.value = stores[0].store_id;
+    }
+    currentStoreId = storeSelect.value;
+    addFeedEntry('info', `Loaded <strong>${stores.length}</strong> store(s) from health check`);
+  }
+
+  storeSelect.addEventListener('change', () => {
+    currentStoreId = storeSelect.value;
+    prevMetrics = null;
+    addFeedEntry('info', `Switched to store <strong>${currentStoreId}</strong>`);
+    fetchAll();
+  });
+
+  // ===== METRICS =====
+  async function fetchMetrics() {
+    if (!currentStoreId) return;
+    try {
+      const data = await apiFetch(`/stores/${currentStoreId}/metrics`);
+      renderMetrics(data);
+      addFeedEntry('success', `Metrics refreshed for <strong>${currentStoreId}</strong>`);
+      return data;
+    } catch (e) {
+      addFeedEntry('error', `Failed to load metrics: ${e.message}`);
+    }
+  }
+
+  function renderMetrics(d) {
+    // Unique Visitors
+    setTextSafe(mv.visitors, d.unique_visitors != null ? formatNumber(d.unique_visitors) : '--');
+    clearSkeleton(mv.visitors);
+    ms.visitors.textContent = 'foot traffic counted';
+
+    // Conversion Rate
+    const cr = d.conversion_rate;
+    const crVal = cr != null ? (cr * 100).toFixed(1) + '%' : '--';
+    setTextSafe(mv.conversion, crVal);
+    clearSkeleton(mv.conversion);
+    mc.conversion.className = 'metric-card ' + getRateClass(cr, 0.20, 0.10);
+    ms.conversion.textContent = cr != null ? (cr >= 0.20 ? 'Above target' : cr >= 0.10 ? 'Near target' : 'Below target') : '';
+
+    // Queue Depth
+    const qd = d.current_queue_depth;
+    setTextSafe(mv.queue, qd != null ? qd : '--');
+    clearSkeleton(mv.queue);
+    mc.queue.className = 'metric-card ' + (qd > 5 ? 'danger' : qd > 3 ? 'warn' : 'accent');
+    if (qd > 5) {
+      let wb = ms.queue.parentElement.querySelector('.warn-badge');
+      if (!wb) { wb = document.createElement('div'); wb.className = 'warn-badge'; wb.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> High queue'; ms.queue.parentElement.appendChild(wb); }
+      wb.classList.remove('hidden');
+    } else {
+      const wb = ms.queue.parentElement.querySelector('.warn-badge');
+      if (wb) wb.classList.add('hidden');
+    }
+    ms.queue.textContent = qd > 5 ? 'Staffing alert recommended' : 'Normal wait times';
+
+    // Revenue
+    setTextSafe(mv.revenue, d.total_revenue != null ? formatINR(d.total_revenue) : '--');
+    clearSkeleton(mv.revenue);
+    ms.revenue.textContent = 'INR total today';
+
+    // Abandonment Rate
+    const ar = d.abandonment_rate;
+    const arVal = ar != null ? (ar * 100).toFixed(1) + '%' : '--';
+    setTextSafe(mv.abandon, arVal);
+    clearSkeleton(mv.abandon);
+    mc.abandon.className = 'metric-card ' + (ar != null && ar > 0.30 ? 'danger' : ar != null && ar > 0.15 ? 'warn' : 'accent');
+    ms.abandon.textContent = ar != null ? (ar > 0.30 ? 'Critical - investigate' : ar > 0.15 ? 'Elevated' : 'Within normal range') : '';
+
+    // Dwell
+    if (d.avg_dwell_per_zone) {
+      addFeedEntry('info', `Avg dwell: <strong>${formatMs(d.avg_dwell_per_zone)}</strong> per zone`);
+    }
+
+    prevMetrics = d;
+  }
+
+  // ===== FUNNEL =====
+  async function fetchFunnel() {
+    if (!currentStoreId) return;
+    try {
+      const data = await apiFetch(`/stores/${currentStoreId}/funnel`);
+      renderFunnel(data);
+    } catch (e) {
+      addFeedEntry('error', `Failed to load funnel: ${e.message}`);
+    }
+  }
+
+  function renderFunnel(d) {
+    const container = $('#funnelContainer');
+    if (!d.stages || d.stages.length === 0) {
+      container.innerHTML = '<div class="funnel-empty"><i class="fa-solid fa-filter-circle-xmark"></i> No funnel data available</div>';
+      return;
+    }
+    const maxVisitors = Math.max(...d.stages.map(s => s.visitors), 1);
+    container.innerHTML = d.stages.map((stage, i) => {
+      const pct = Math.max((stage.visitors / maxVisitors) * 100, 15);
+      const dropoff = stage.dropoff_pct;
+      const dropHtml = i > 0
+        ? `<div class="funnel-dropoff"><span class="drop-arrow">\u25BC</span> <span class="drop-val">${(dropoff * 100).toFixed(1)}%</span> drop</div>`
+        : '<div class="funnel-dropoff"></div>';
+      return `
+        <div class="funnel-stage">
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:${pct}%;">
+              <span class="funnel-bar-label">${stage.stage}</span>
+              <span class="funnel-bar-count">${formatNumber(stage.visitors)}</span>
+            </div>
+          </div>
+          ${dropHtml}
+        </div>`;
+    }).join('');
+  }
+
+  // ===== HEATMAP =====
+  async function fetchHeatmap() {
+    if (!currentStoreId) return;
+    try {
+      const data = await apiFetch(`/stores/${currentStoreId}/heatmap`);
+      renderHeatmap(data);
+    } catch (e) {
+      addFeedEntry('error', `Failed to load heatmap: ${e.message}`);
+    }
+  }
+
+  function renderHeatmap(d) {
+    const grid = $('#heatmapGrid');
+    if (!d.zones || d.zones.length === 0) {
+      grid.innerHTML = '<div class="heatmap-empty"><i class="fa-solid fa-map"></i> No zone data available</div>';
+      return;
+    }
+    grid.innerHTML = d.zones.map(z => {
+      const intLevel = getIntensityLevel(z.intensity);
+      const conf = getConfidenceClass(z.data_confidence);
+      return `
+        <div class="zone-card intensity-${intLevel}">
+          <span class="zone-confidence ${conf}">${Math.round((z.data_confidence || 0) * 100)}%</span>
+          <div class="zone-name">
+            <i class="fa-solid fa-location-dot" style="color:var(--accent);font-size:0.7rem;"></i>
+            ${z.zone_id}
+          </div>
+          <div class="zone-stat">
+            <span>Visits</span>
+            <span class="zone-stat-val">${formatNumber(z.visit_count)}</span>
+          </div>
+          <div class="zone-stat">
+            <span>Avg Dwell</span>
+            <span class="zone-stat-val">${formatMs(z.avg_dwell_ms)}</span>
+          </div>
+          <div class="zone-stat">
+            <span>Intensity</span>
+            <span class="zone-stat-val">${(z.intensity * 100).toFixed(0)}%</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ===== ANOMALIES =====
+  async function fetchAnomalies() {
+    if (!currentStoreId) return;
+    try {
+      const data = await apiFetch(`/stores/${currentStoreId}/anomalies`);
+      renderAnomalies(data);
+    } catch (e) {
+      addFeedEntry('error', `Failed to load anomalies: ${e.message}`);
+    }
+  }
+
+  function renderAnomalies(d) {
+    const list = $('#anomalyList');
+    if (!d.anomalies || d.anomalies.length === 0) {
+      list.innerHTML = '<div class="anomalies-empty"><i class="fa-solid fa-circle-check"></i> No active anomalies</div>';
+      return;
+    }
+    list.innerHTML = d.anomalies.map(a => {
+      const sev = (a.severity || 'info').toLowerCase();
+      const sevClass = sev === 'critical' ? 'sev-critical' : sev === 'warn' || sev === 'warning' ? 'sev-warn' : 'sev-info';
+      const icon = sev === 'critical' ? 'fa-circle-xmark' : sev === 'warn' || sev === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-info';
+      return `
+        <div class="anomaly-item ${sevClass}">
+          <div class="anomaly-sev-icon"><i class="fa-solid ${icon}"></i></div>
+          <div class="anomaly-body">
+            <div class="anomaly-type">
+              ${a.anomaly_type}
+              <span class="sev-tag">${sev.toUpperCase()}</span>
+            </div>
+            <div class="anomaly-desc">${a.description}</div>
+            ${a.suggested_action ? `<div class="anomaly-action"><i class="fa-solid fa-lightbulb"></i> ${a.suggested_action}</div>` : ''}
+            ${a.detected_at ? `<div class="anomaly-time"><i class="fa-regular fa-clock"></i> ${formatTimestamp(a.detected_at)}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    // Log to feed
+    d.anomalies.forEach(a => {
+      const sev = (a.severity || 'info').toLowerCase();
+      const feedType = sev === 'critical' ? 'error' : sev === 'warn' || sev === 'warning' ? 'warn' : 'info';
+      addFeedEntry(feedType, `Anomaly: <strong>${a.anomaly_type}</strong> \u2014 ${a.description}`);
+    });
+  }
+
+  // ===== ACTIVITY FEED =====
+  function addFeedEntry(type, message) {
+    const now = new Date();
+    const ts = now.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    feedEntries.unshift({ type, message, ts });
+    if (feedEntries.length > MAX_FEED) feedEntries.pop();
+    renderFeed();
+  }
+
+  function renderFeed() {
+    const list = $('#feedList');
+    if (feedEntries.length === 0) {
+      list.innerHTML = '<div class="feed-empty"><i class="fa-solid fa-satellite-dish"></i> Waiting for events...</div>';
+      return;
+    }
+    list.innerHTML = feedEntries.map(e => {
+      const cls = `feed-${e.type}`;
+      return `<div class="feed-entry ${cls}"><span class="feed-ts">${e.ts}</span><span class="feed-msg">${e.message}</span></div>`;
+    }).join('');
+  }
+
+  // ===== FETCH ALL =====
+  async function fetchAll() {
+    if (!currentStoreId) return;
+    lastUpdated.textContent = new Date().toLocaleTimeString('en-IN', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    await Promise.allSettled([
+      fetchMetrics(),
+      fetchFunnel(),
+      fetchHeatmap(),
+      fetchAnomalies(),
+    ]);
+  }
+
+  // ===== POLLING LOOP =====
+  async function startPolling() {
+    // Initial health check
+    const health = await checkHealth();
+    if (health) {
+      await fetchAll();
+    }
+    // Periodic poll
+    pollTimer = setInterval(async () => {
+      const h = await checkHealth();
+      if (h) {
+        await fetchAll();
+      }
+    }, POLL_INTERVAL);
+  }
+
+  // ===== FORMATTING =====
+  function formatNumber(n) {
+    if (n == null) return '--';
+    if (n >= 100000) return (n / 1000).toFixed(0) + 'K';
+    if (n >= 10000) return (n / 1000).toFixed(1) + 'K';
+    return n.toLocaleString('en-IN');
+  }
+
+  function formatINR(n) {
+    if (n == null) return '--';
+    return '\u20B9' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+
+  function formatMs(ms) {
+    if (ms == null) return '--';
+    if (ms < 1000) return ms + 'ms';
+    if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+    return Math.floor(ms / 60000) + 'm ' + Math.round((ms % 60000) / 1000) + 's';
+  }
+
+  function formatTimestamp(ts) {
+    try {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return ts;
+      return d.toLocaleTimeString('en-IN', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch { return ts; }
+  }
+
+  function getRateClass(rate, good, warn) {
+    if (rate == null) return '';
+    return rate >= good ? 'success' : rate >= warn ? 'warn' : 'danger';
+  }
+
+  function getIntensityLevel(intensity) {
+    if (intensity == null) return 0;
+    if (intensity <= 0.2) return 0;
+    if (intensity <= 0.4) return 1;
+    if (intensity <= 0.6) return 2;
+    if (intensity <= 0.8) return 3;
+    return 4;
+  }
+
+  function getConfidenceClass(conf) {
+    if (conf == null) return 'low';
+    if (conf >= 0.75) return 'high';
+    if (conf >= 0.4) return 'medium';
+    return 'low';
+  }
+
+  function setTextSafe(el, text) {
+    if (el.classList.contains('skeleton')) el.classList.remove('skeleton', 'skeleton-value');
+    el.textContent = text;
+  }
+
+  function clearSkeleton(el) {
+    el.classList.remove('skeleton', 'skeleton-value');
+  }
+
+  // ===== INIT =====
+  addFeedEntry('info', 'Dashboard initialized \u2014 connecting to API...');
+  startPolling();
+
+})();
+</script>
+
+</body>
+</html>
